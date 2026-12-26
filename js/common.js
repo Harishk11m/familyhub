@@ -191,7 +191,7 @@ const FH_ADMIN_PASSCODE_KEY = "family_hub_admin_passcode_v1";
 
 function getAdminPasscode() {
   try {
-    return localStorage.getItem(FH_ADMIN_PASSCODE_KEY) || "ADMIN123";
+    return localStorage.getItem(FH_ADMIN_PASSCODE_KEY) || "123456";
   } catch {
     return "ADMIN123";
   }
