@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Varna, Clan &amp; Sub-Clan Directory</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav id="navbar" class="navbar"></nav>
+  <main class="container">
+    <a href="index.html" class="back-link">← Back to Family Tree</a>
+    <div class="panel">
+      <h1>Varna, Clan &amp; Sub-Clan Directory</h1>
+      <p style="margin:0 0 0.75rem; color:#475569; font-size:0.9rem;">
+        Curated reference directory for <strong>Kshatriya</strong>, <strong>Brahmin</strong>, and <strong>Vaishya</strong>. Adding or removing entries is restricted to Admin; if your lineage is missing,
+        <a href="mailto:admin@familyhub.local?subject=Request%20Varna%2FClan%2FSub-Clan%20Addition" style="color:#0f766e;font-weight:700;">email Admin</a>.
+      </p>
+      <div class="toolbar" id="varna-tabs"></div>
+      <div id="varna-directory" class="directory-list" style="margin-top:0.75rem;"></div>
+    </div>
+  </main>
+  <script src="data/clans.js"></script>
+  <script src="data/families.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    renderNavbar("clans");
+    const varnas = ["Kshatriya", "Brahmin", "Vaishya"];
+    let activeVarna = "Kshatriya";
+
+    function renderDirectory() {
+      const tabs = document.getElementById("varna-tabs");
+      tabs.innerHTML = varnas.map(v => `
+        <button type="button" class="btn ${v === activeVarna ? "btn-primary" : ""}" data-varna="${v}">${v}</button>
+      `).join("");
+      tabs.querySelectorAll("[data-varna]").forEach(b => {
+        b.addEventListener("click", () => { activeVarna = b.dataset.varna; renderDirectory(); });
+      });
+
+      const catalog = (typeof VARNA_CLANS_CATALOG !== "undefined" ? VARNA_CLANS_CATALOG[activeVarna] : {}) || {};
+      const root = document.getElementById("varna-directory");
+      root.innerHTML = Object.entries(catalog).map(([key, info]) => `
+        <div class="member-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+            <a href="chat.html?room=clan&key=${encodeURIComponent(key)}">${info.name}</a>
+            <span class="badge">${activeVarna}</span>
+          </div>
+          <div style="font-size:0.82rem;color:#64748b;margin:0.35rem 0;">Origin: ${info.origin || "—"} · Gotra: ${info.defaultGotra || "—"}</div>
+          <div style="font-size:0.85rem;"><strong>Sub-Clans / Branches:</strong> ${(info.subClans || []).join(", ")}</div>
+        </div>
+      `).join("");
+    }
+    renderDirectory();
+  </script>
+</body>
+</html>

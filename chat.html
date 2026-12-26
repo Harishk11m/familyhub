@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Hub Chat</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav id="navbar" class="navbar"></nav>
+  <main class="container">
+    <a href="index.html" class="back-link">← Back to Family Tree</a>
+    <div class="panel">
+      <h1>Group Chat Rooms</h1>
+      <p style="margin:0 0 0.75rem; color:#475569; font-size:0.9rem;">
+        Messages are scoped to the selected room so only members of that <strong>Varna</strong>, <strong>Clan</strong>, <strong>Sub-Clan</strong>, or <strong>Family</strong> see them.
+      </p>
+      <div class="toolbar" id="room-tabs"></div>
+      <div id="room-meta" style="margin:0.5rem 0 0.75rem; font-size:0.9rem; color:#0f766e; font-weight:600;"></div>
+      <div id="chat-log" class="chat-log"></div>
+      <form id="room-chat-form" class="toolbar" style="margin-top:0.75rem;">
+        <input type="text" id="room-msg-input" placeholder="Type a message for this room..." required style="flex:1; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:8px;" />
+        <button class="btn btn-primary" type="submit">Send</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="data/clans.js"></script>
+  <script src="data/families.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    renderNavbar("chat");
+    const state = loadState() || { members: {}, messages: { direct: [], rooms: {} } };
+    state.messages = state.messages || { direct: [], rooms: {} };
+    state.messages.rooms = state.messages.rooms || {};
+
+    const activeId = state.activeUserId || Object.keys(state.members || {})[0] || "";
+    const me = (state.members || {})[activeId] || {};
+
+    const params = new URLSearchParams(location.search);
+    const initialRoom = params.get("room") || "clan";
+    const initialKey = params.get("key") || "";
+
+    const rooms = [
+      { id: "caste", label: "Varna Chat", key: initialRoom === "caste" && initialKey ? initialKey : (me.varna || "Kshatriya") },
+      { id: "clan", label: "Clan Chat", key: initialRoom === "clan" && initialKey ? initialKey : (me.clanId || me.clanName || "clan") },
+      { id: "subclan", label: "Sub-Clan Chat", key: initialRoom === "subclan" && initialKey ? initialKey : ((me.clanId || "clan") + "::" + (me.subClan || "general")) },
+      { id: "family", label: "Family Chat", key: initialRoom === "family" && initialKey ? initialKey : getFamilyGroupKey(state.members || {}, activeId) }
+    ];
+
+    let current = rooms.find(r => r.id === initialRoom) || rooms[1];
+
+    function roomBucketKey(room) {
+      return `${room.id}:${room.key}`;
+    }
+
+    function renderRoomUI() {
+      const tabsEl = document.getElementById("room-tabs");
+      tabsEl.innerHTML = rooms.map(r => `
+        <button type="button" class="btn ${r.id === current.id ? "btn-primary" : ""}" data-room-id="${r.id}">${r.label}</button>
+      `).join("");
+
+      tabsEl.querySelectorAll("[data-room-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          current = rooms.find(r => r.id === btn.dataset.roomId) || rooms[0];
+          const url = new URL(location.href);
+          url.searchParams.set("room", current.id);
+          url.searchParams.set("key", current.key);
+          history.replaceState(null, "", url.toString());
+          renderRoomUI();
+        });
+      });
+
+      const membersArr = Object.values(state.members || {});
+      const audienceCount = membersArr.filter(m => {
+        if (current.id === "caste") return (m.varna || "Kshatriya") === current.key;
+        if (current.id === "clan") return (m.clanId || m.clanName || "clan") === current.key;
+        if (current.id === "subclan") return ((m.clanId || "clan") + "::" + (m.subClan || "general")) === current.key;
+        if (current.id === "family") return getFamilyGroupKey(state.members || {}, m.id) === current.key;
+        return false;
+      }).length;
+
+      document.getElementById("room-meta").textContent =
+        `Active Room: ${current.label} (${current.key}) · Visible to ${audienceCount} matching member(s)`;
+
+      const bucket = state.messages.rooms[roomBucketKey(current)] || [];
+      const logEl = document.getElementById("chat-log");
+      logEl.innerHTML = bucket.length
+        ? bucket.map(m => `
+            <div class="chat-msg">
+              <div class="chat-meta">${(state.members[m.from]?.name) || m.from || "Member"} · ${m.time || ""}</div>
+              <div>${m.text}</div>
+            </div>
+          `).join("")
+        : "<p>No messages in this room yet. Start the conversation.</p>";
+    }
+
+    document.getElementById("room-chat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("room-msg-input");
+      const text = input.value.trim();
+      if (!text) return;
+      const st = loadState() || state;
+      st.messages = st.messages || { direct: [], rooms: {} };
+      st.messages.rooms = st.messages.rooms || {};
+      const bk = roomBucketKey(current);
+      st.messages.rooms[bk] = st.messages.rooms[bk] || [];
+      st.messages.rooms[bk].push({
+        from: st.activeUserId || activeId || "member",
+        text,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      saveState(st);
+      state.messages = st.messages;
+      input.value = "";
+      renderRoomUI();
+    });
+
+    renderRoomUI();
+  </script>
+</body>
+</html>

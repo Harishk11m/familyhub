@@ -1,0 +1,465 @@
+/* Family Hub — Light Theme & 3-Column Rounded Resume Profile */
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-alt: #f1f5f9;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --primary: #0f766e;
+  --primary-dark: #115e59;
+  --accent: #0284c7;
+  --success: #15803d;
+  --danger: #b91c1c;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.navbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  background: #ffffff;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+.navbar a { color: var(--text); text-decoration: none; font-weight: 600; }
+.nav-links { display: flex; flex-wrap: wrap; gap: 0.9rem; align-items: center; }
+.nav-links a.active { color: var(--primary); text-decoration: underline; text-underline-offset: 4px; }
+
+.container { max-width: 1180px; margin: 1.25rem auto; padding: 0 1rem; }
+.back-link { display: inline-block; margin-bottom: 0.75rem; color: var(--primary-dark); text-decoration: none; font-weight: 600; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.15rem 1.3rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+.panel h1, .panel h2, .panel h3 { margin-top: 0; color: var(--text); }
+
+.badge {
+  display: inline-block;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  border-radius: 999px;
+  padding: 0.16rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.65rem;
+  align-items: center;
+}
+.form-grid input, .form-grid select {
+  width: 100%;
+  padding: 0.58rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.94rem;
+  background: #ffffff;
+  color: var(--text);
+}
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.65rem 0; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn:hover { background: var(--surface-alt); }
+.btn-primary { background: var(--primary); color: #ffffff; border-color: var(--primary); }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-success { background: var(--success); color: #ffffff; border-color: var(--success); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.rel-box {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border-left: 4px solid var(--accent);
+}
+
+.mini-tree-wrap {
+  margin-top: 0.85rem;
+  padding: 1rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.tree-tier { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin: 0.5rem 0; }
+.tree-node {
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 0.55rem 0.85rem;
+  min-width: 155px;
+  text-align: center;
+  font-size: 0.86rem;
+}
+.tree-node.focus { border-color: var(--primary); background: #f0fdfa; font-weight: 700; }
+.tree-node a { color: var(--primary-dark); text-decoration: none; font-weight: 700; }
+.tree-connector { text-align: center; color: var(--accent); font-weight: 700; font-size: 0.85rem; margin: 0.15rem 0; }
+
+.directory-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.75rem; }
+.member-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 0.9rem;
+}
+.member-card a { color: var(--primary-dark); font-weight: 700; text-decoration: none; }
+
+.chat-log {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.75rem;
+  background: var(--surface-alt);
+  margin-bottom: 0.65rem;
+}
+.chat-msg { padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.chat-msg:last-child { border-bottom: none; }
+.chat-meta { font-size: 0.78rem; color: var(--muted); }
+
+video { width: 100%; max-width: 420px; border-radius: 14px; background: #0f172a; }
+
+/* Light Modern 3-Column Rounded Resume Profile Layout */
+.resume-hero {
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 55%, #e0f2fe 100%) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 24px !important;
+  padding: 1.5rem 1.75rem !important;
+  margin-bottom: 1.15rem !important;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06) !important;
+}
+.resume-hero h1 {
+  margin: 0.35rem 0 0.25rem !important;
+  color: var(--text) !important;
+  font-size: 1.85rem !important;
+  letter-spacing: -0.02em;
+}
+.resume-hero .badge {
+  background: #ffffff !important;
+  color: var(--primary-dark) !important;
+  border-color: #cbd5e1 !important;
+}
+.resume-hero-sub {
+  margin: 0 !important;
+  color: #475569 !important;
+  font-size: 0.96rem !important;
+}
+
+.resume-groups-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 1.05rem !important;
+  margin-bottom: 1.1rem !important;
+}
+@media (max-width: 900px) {
+  .resume-groups-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.resume-group-card {
+  background: #ffffff !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 22px !important;
+  padding: 1.2rem 1.25rem !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.7rem !important;
+}
+.resume-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.55rem;
+}
+.resume-group-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.resume-group-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--primary-dark);
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+}
+
+.resume-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.resume-kv-item {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.6rem 0.75rem;
+}
+.resume-kv-label {
+  display: block;
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 0.12rem;
+}
+.resume-kv-value {
+  font-size: 0.93rem;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+}
+.resume-kv-value a {
+  color: var(--primary-dark);
+  text-decoration: none;
+  font-weight: 700;
+}
+.resume-photo-box {
+  background: var(--surface-alt);
+  border: 1px dashed #cbd5e1;
+  border-radius: 16px;
+  padding: 0.75rem;
+  text-align: center;
+}
+.resume-photo-box img {
+  max-width: 190px;
+  width: 100%;
+  border-radius: 14px;
+  display: block;
+  margin: 0 auto 0.4rem;
+}
+
+
+/* Multi-generation Family Tree (7 to 20 generations) */
+.gen-tree-panel {
+  margin-top: 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  padding: 0.9rem;
+}
+.gen-tree-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+.gen-tree-scroll {
+  overflow: auto;
+  max-height: 680px;
+  padding-bottom: 0.5rem;
+}
+.gen-tree-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: max-content;
+}
+.gen-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.gen-label {
+  flex: 0 0 118px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f766e;
+  background: #ccfbf1;
+  border: 1px solid #99f6e4;
+  border-radius: 999px;
+  padding: 0.22rem 0.55rem;
+  text-align: center;
+}
+.gen-nodes {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+}
+.gen-node {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.gen-node.focus {
+  border-color: #0f766e;
+  background: #f0fdfa;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.14);
+}
+.gen-node.empty {
+  color: #64748b;
+  background: #f1f5f9;
+  border-style: dashed;
+}
+
+
+/* True Tree-Format Multi-Generation Renderer (20+ generations, available-only toggle, spouse branch links) */
+.tree-format-panel {
+  margin-top: 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  background: #f8fafc;
+  padding: 1rem;
+}
+.tree-format-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+.tree-format-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tree-format-canvas {
+  overflow: auto;
+  max-height: 740px;
+  padding: 0.85rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+}
+.tf-branch-box {
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 0.85rem;
+  margin-bottom: 1rem;
+  background: #f8fafc;
+}
+.tf-branch-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #0f766e;
+  margin-bottom: 0.65rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tf-level {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+}
+.tf-level-badge {
+  flex: 0 0 132px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #115e59;
+  background: #ccfbf1;
+  border: 1px solid #99f6e4;
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  text-align: center;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+.tf-nodes-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0.85rem;
+}
+.tf-node-card {
+  position: relative;
+  min-width: 195px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.82rem;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+.tf-node-card.focus {
+  border-color: #0f766e;
+  background: #f0fdfa;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.16);
+}
+.tf-node-card.spouse-branch {
+  border-color: #0284c7;
+  background: #f0f9ff;
+}
+.tf-node-card.placeholder {
+  border-style: dashed;
+  background: #f1f5f9;
+  color: #64748b;
+}
+.tf-node-links {
+  margin-top: 0.28rem;
+  font-size: 0.73rem;
+  color: #475569;
+}
+.tf-connector-line {
+  width: 2px;
+  height: 16px;
+  background: #94a3b8;
+  margin-left: 192px;
+}
+.tf-spouse-bridge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 0.73rem;
+  font-weight: 700;
+  margin-top: 0.3rem;
+}

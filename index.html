@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Tree — Family Hub</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav id="navbar" class="navbar"></nav>
+  <main class="container">
+    <div class="panel" id="admin-create-panel">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
+        <h1 style="margin:0;">Admin Profile Creation</h1>
+        <div class="toolbar" style="margin:0;">
+          <button class="btn" id="admin-unlock-btn" type="button">Unlock Admin</button>
+          <button class="btn" id="admin-reset-pass-btn" type="button">Reset Passcode via Email OTP</button>
+        </div>
+      </div>
+      <p style="color:#475569;font-size:0.9rem;margin-top:0.35rem;">
+        <strong>Admin only</strong> can create new profiles. Users can only <strong>edit</strong> their own profile (via Email OTP). Uniqueness is enforced strictly by the <strong>12-digit Unique ID</strong> (hidden from everyone).
+      </p>
+
+      <div id="admin-locked-notice" class="rel-box" style="display:none;">
+        Profile creation is locked. Only <strong>Admin</strong> can create profiles. Users can open any profile below to edit it with Email OTP.
+      </div>
+
+      <form id="quick-create-form" class="form-grid" style="display:none;">
+        <input type="text" id="qc-name" placeholder="Full Name *" required />
+        <input type="text" id="qc-id12" inputmode="numeric" maxlength="12" pattern="\d{12}" placeholder="12-Digit Unique ID (e.g. 123456789012) *" required />
+        <input type="email" id="qc-email" placeholder="Optional Email ID (reusable across profiles)" />
+        <input type="text" id="qc-varna" placeholder="Optional Varna (e.g. Kshatriya)" />
+        <input type="text" id="qc-clan" placeholder="Optional Clan (e.g. Suryavanshi)" />
+        <input type="text" id="qc-subclan" placeholder="Optional Sub-Clan (e.g. Bhadauria)" />
+        <button class="btn btn-primary" type="submit">Create Profile (Admin Only)</button>
+      </form>
+      <div id="qc-status" style="margin-top:0.55rem;font-size:0.88rem;font-weight:600;color:#0f766e;"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Profiles Directory (Click to View / Edit)</h2>
+      <div id="members-directory" class="directory-list"></div>
+    </div>
+  </main>
+
+  <script src="data/clans.js"></script>
+  <script src="data/families.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    renderNavbar("tree");
+    const dir = document.getElementById("members-directory");
+    const statusEl = document.getElementById("qc-status");
+    const formEl = document.getElementById("quick-create-form");
+    const lockedEl = document.getElementById("admin-locked-notice");
+    const unlockBtn = document.getElementById("admin-unlock-btn");
+    const resetPassBtn = document.getElementById("admin-reset-pass-btn");
+
+    function syncAdminUi() {
+      const unlocked = isAdminUnlocked();
+      formEl.style.display = unlocked ? "grid" : "none";
+      lockedEl.style.display = unlocked ? "none" : "block";
+      unlockBtn.textContent = unlocked ? "Admin Unlocked" : "Unlock Admin";
+      unlockBtn.disabled = unlocked;
+    }
+
+    unlockBtn?.addEventListener("click", () => {
+      if (unlockAdminMode()) syncAdminUi();
+    });
+
+    resetPassBtn?.addEventListener("click", () => {
+      const mail = prompt("Enter Admin Email ID to send OTP for passcode reset:");
+      if (!mail) return;
+      setAdminPasscodeWithOtp(mail.trim());
+      syncAdminUi();
+    });
+
+    function renderDirectory() {
+      const st = loadState();
+      const list = Object.values(st.members || {});
+      if (!list.length) {
+        dir.innerHTML = "<p>No profiles created yet. Unlock Admin above to create one with Name + 12-digit ID.</p>";
+        return;
+      }
+      dir.innerHTML = list.map(m => {
+        const branch = [m.varna, m.clanName, m.subClan].filter(Boolean).join(" · ");
+        return `
+          <div class="member-card">
+            <div><a href="profile.html?id=${encodeURIComponent(m.id)}">${m.name}</a></div>
+            <div style="font-size:0.82rem;color:#475569;margin-top:0.25rem;">Unique ID: <strong>Protected (Hidden)</strong></div>
+            <div style="font-size:0.82rem;color:#64748b;">Email: ${m.email || "Not set yet"}</div>
+            ${branch ? `<div style="font-size:0.78rem;color:#0f766e;margin-top:0.2rem;">${branch}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    formEl?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!isAdminUnlocked()) {
+        return alert("Access denied: Only Admin can create new profiles.");
+      }
+      const fullName = toTitleCase(document.getElementById("qc-name").value);
+      const id12 = normalizeId12(document.getElementById("qc-id12").value);
+      const email = document.getElementById("qc-email").value.trim();
+      const varna = toTitleCase(document.getElementById("qc-varna").value);
+      const clanName = toTitleCase(document.getElementById("qc-clan").value);
+      const subClan = toTitleCase(document.getElementById("qc-subclan").value);
+
+      if (!fullName) return alert("Please enter a name.");
+      if (!isValidId12(id12)) return alert("Unique ID must be exactly 12 digits.");
+
+      const st = loadState();
+      const duplicate = Object.values(st.members || {}).some(
+        m => normalizeId12(m.uniqueId12 || m.id) === id12 || Boolean(st.members[id12])
+      );
+      if (duplicate) {
+        return alert("A profile with this 12-digit Unique ID already exists.");
+      }
+
+      const nameParts = fullName.split(" ");
+      const firstName = nameParts[0] || fullName;
+      const surname = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "";
+
+      st.members[id12] = ensureMemberArrays({
+        id: id12,
+        uniqueId12: id12,
+        name: fullName,
+        firstName,
+        middleName: "",
+        surname,
+        email,
+        varna,
+        clanId: clanName ? clanName.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "",
+        clanName,
+        subClan,
+        createdByAdmin: true,
+        parents: [],
+        children: [],
+        siblings: [],
+        minorChildren: [],
+        availableForCall: false
+      });
+      if (!st.activeUserId) st.activeUserId = id12;
+      saveState(st);
+      statusEl.textContent = `Admin created ${fullName}.`;
+      formEl.reset();
+      renderDirectory();
+    });
+
+    syncAdminUi();
+    renderDirectory();
+  </script>
+</body>
+</html>

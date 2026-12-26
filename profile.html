@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile — Family Tree</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav id="navbar" class="navbar"></nav>
+  <main class="container">
+    <a href="index.html" class="back-link">← Back to Family Tree</a>
+    <div id="profile-root"></div>
+  </main>
+
+  <script src="data/clans.js"></script>
+  <script src="data/families.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    renderNavbar("profile");
+    const state = loadState() || { members: {}, messages: { direct: [] }, accessRequests: [] };
+    state.members = state.members || {};
+    const viewerId = state.activeUserId;
+    const rawTargetId = new URLSearchParams(location.search).get("id") || viewerId || "";
+    const targetId =
+      state.members[rawTargetId]
+        ? rawTargetId
+        : Object.keys(state.members || {}).find(
+            k => k.toLowerCase() === String(rawTargetId).toLowerCase()
+          ) || Object.keys(state.members || {})[0] || "";
+    const member = state.members[targetId];
+    const root = document.getElementById("profile-root");
+
+    function genLabel(offset) {
+      if (offset === 0) return "Gen 0 (Self)";
+      if (offset === -1) return "Gen -1 (Parents)";
+      if (offset === -2) return "Gen -2 (Grand)";
+      if (offset < 0) return `Gen ${offset} (${Math.abs(offset)}x Anc)`;
+      if (offset === 1) return "Gen +1 (Children)";
+      if (offset === 2) return "Gen +2 (Grandch.)";
+      return `Gen +${offset} (${offset}x Desc)`;
+    }
+
+    function buildGenerationsMap(membersMap, startId, depth) {
+      const levels = {};
+      for (let d = -depth; d <= depth; d++) levels[d] = new Map();
+      if (!startId || !membersMap[startId]) return levels;
+
+      levels[0].set(startId, membersMap[startId]);
+      const queue = [{ id: startId, level: 0 }];
+      const seen = new Set(["0:" + startId]);
+
+      while (queue.length) {
+        const cur = queue.shift();
+        const m = membersMap[cur.id];
+        if (!m) continue;
+
+        if (cur.level > -depth) {
+          for (const pid of (m.parents || [])) {
+            if (membersMap[pid]) {
+              const nl = cur.level - 1;
+              levels[nl].set(pid, membersMap[pid]);
+              const key = nl + ":" + pid;
+              if (!seen.has(key)) { seen.add(key); queue.push({ id: pid, level: nl }); }
+            }
+          }
+        }
+        if (cur.level < depth) {
+          for (const cid of (m.children || [])) {
+            if (membersMap[cid]) {
+              const nl = cur.level + 1;
+              levels[nl].set(cid, membersMap[cid]);
+              const key = nl + ":" + cid;
+              if (!seen.has(key)) { seen.add(key); queue.push({ id: cid, level: nl }); }
+            }
+          }
+        }
+      }
+      return levels;
+    }
+
+    function getConnectedSpouseBranches(membersMap, centerMember) {
+      const branches = [];
+      const spouseIds = new Set();
+      if (centerMember.spouseId && membersMap[centerMember.spouseId]) {
+        spouseIds.add(centerMember.spouseId);
+      }
+      for (const m of Object.values(membersMap)) {
+        if (m && m.spouseId === centerMember.id) spouseIds.add(m.id);
+      }
+      for (const sid of spouseIds) {
+        const sp = membersMap[sid];
+        if (!sp) continue;
+        const label = [sp.clanName, sp.subClan, sp.surname].filter(Boolean).join(" · ") || "Connected Spouse Branch";
+        branches.push({ spouse: sp, label });
+      }
+      return branches;
+    }
+
+    function renderTreeBranchHtml(membersMap, startMember, depth, onlyAvailable, isSpouseBranch, bridgeFromName) {
+      const levels = buildGenerationsMap(membersMap, startMember.id, depth);
+      const availableLevels = [];
+      for (let d = -depth; d <= depth; d++) {
+        const list = Array.from(levels[d].values());
+        if (list.length > 0 || d === 0) {
+          availableLevels.push({ offset: d, list });
+        }
+      }
+
+      const maxAvailUp = availableLevels.filter(x => x.offset < 0).reduce((m, x) => Math.max(m, Math.abs(x.offset)), 0);
+      const maxAvailDown = availableLevels.filter(x => x.offset > 0).reduce((m, x) => Math.max(m, x.offset), 0);
+
+      const rowsToRender = onlyAvailable
+        ? availableLevels
+        : Array.from({ length: depth * 2 + 1 }, (_, i) => {
+            const d = i - depth;
+            return { offset: d, list: Array.from(levels[d].values()) };
+          });
+
+      const rowsHtml = rowsToRender.map(({ offset, list }, idx) => {
+        let cardsHtml = "";
+        if (!list.length) {
+          cardsHtml = `<div class="tf-node-card placeholder">No linked record in ${genLabel(offset)}</div>`;
+        } else {
+          cardsHtml = list.map(person => {
+            const spouse = person.spouseId && membersMap[person.spouseId] ? membersMap[person.spouseId] : null;
+            const isFocus = person.id === startMember.id;
+            const branchTag = [person.clanName, person.subClan].filter(Boolean).join(" · ");
+            return `
+              <div class="tf-node-card ${isFocus ? "focus" : ""} ${isSpouseBranch ? "spouse-branch" : ""}">
+                <div><a href="profile.html?id=${encodeURIComponent(person.id)}" style="font-weight:700;color:#0f766e;text-decoration:none;">${person.name}</a></div>
+                <div class="tf-node-links">${branchTag || "Lineage Member"}</div>
+                ${spouse ? `<div class="tf-spouse-bridge">Married to <a href="profile.html?id=${encodeURIComponent(spouse.id)}" style="color:#0369a1;text-decoration:underline;">${spouse.name}</a></div>` : ""}
+              </div>
+            `;
+          }).join("");
+        }
+
+        const connector = idx < rowsToRender.length - 1 ? `<div class="tf-connector-line"></div>` : "";
+        return `
+          <div class="tf-level">
+            <div class="tf-level-badge">${genLabel(offset)}</div>
+            <div class="tf-nodes-row">${cardsHtml}</div>
+          </div>
+          ${connector}
+        `;
+      }).join("");
+
+      const headerTitle = isSpouseBranch
+        ? `Connected In-Law / Spouse Branch: ${startMember.name} (${bridgeFromName ? `Married to ${bridgeFromName}` : "Connected"})`
+        : `Primary Lineage Tree: ${startMember.name}`;
+
+      return `
+        <div class="tf-branch-box">
+          <div class="tf-branch-title">
+            <span>${headerTitle}</span>
+            <span class="badge">Available Ancestors: ${maxAvailUp} gen · Available Descendants: ${maxAvailDown} gen</span>
+          </div>
+          ${rowsHtml}
+        </div>
+      `;
+    }
+
+    function renderMultiGenTreeHtml(membersMap, centerMember, depth, onlyAvailable) {
+      const primaryHtml = renderTreeBranchHtml(membersMap, centerMember, depth, onlyAvailable, false, "");
+      const spouseBranches = getConnectedSpouseBranches(membersMap, centerMember);
+      const connectedHtml = spouseBranches.length
+        ? spouseBranches.map(b =>
+            renderTreeBranchHtml(membersMap, b.spouse, depth, onlyAvailable, true, centerMember.name)
+          ).join("")
+        : `<div class="tf-branch-box" style="color:#475569;font-size:0.86rem;">No spouse branch linked yet. Use <strong>Quick Link Existing Profile</strong> below to link your spouse (e.g., Bhadauria branch) and their lineage will automatically attach here.</div>`;
+
+      return `
+        <div class="tree-format-panel">
+          <div class="tree-format-toolbar">
+            <div>
+              <h3 style="margin:0;color:var(--primary);">Tree-Format Family Hierarchy (Default 20+ Generations · Max 100)</h3>
+              <div style="font-size:0.82rem;color:#475569;">Shows connected parent/child tree plus linked spouse/in-law branches. Toggle "Only Available" to hide empty generation slots.</div>
+            </div>
+            <div class="tree-format-controls">
+              <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;font-weight:600;color:#334155;">
+                <input type="checkbox" id="only-available-toggle" ${onlyAvailable ? "checked" : ""} />
+                Only Available Generations
+              </label>
+              <label for="gen-depth-select" style="font-size:0.84rem;font-weight:600;color:#334155;">Depth:</label>
+              <select id="gen-depth-select" style="padding:0.35rem 0.55rem;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+                <option value="20" ${depth === 20 ? "selected" : ""}>20 Generations (Default)</option>
+                <option value="30" ${depth === 30 ? "selected" : ""}>30 Generations</option>
+                <option value="50" ${depth === 50 ? "selected" : ""}>50 Generations</option>
+                <option value="75" ${depth === 75 ? "selected" : ""}>75 Generations</option>
+                <option value="100" ${depth === 100 ? "selected" : ""}>100 Generations (Max)</option>
+              </select>
+            </div>
+          </div>
+          <div class="tree-format-canvas">
+            ${primaryHtml}
+            ${connectedHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    try {
+      if (!member) {
+        root.innerHTML = `<div class="panel"><h1>No profile selected</h1><p>Create a profile from <a href="index.html">Family Tree</a>.</p></div>`;
+      } else {
+        document.title = `${member.name} — Profile`;
+        const urlParams = new URLSearchParams(location.search);
+        const initialDepth = Math.min(100, Math.max(20, parseInt(urlParams.get("gens") || "20", 10) || 20));
+        let onlyAvailable = urlParams.get("avail") === "0" ? false : true;
+
+        const isOwner = isProfileOwner(state, viewerId, targetId);
+        const canSeeContact = canViewPrivateField(state, viewerId, targetId, "mobile");
+        const canSeePhoto = canViewPrivateField(state, viewerId, targetId, "photo");
+        const allOthers = Object.values(state.members).filter(m => m.id !== member.id);
+        const currentParents = (member.parents || []).map(pid => state.members[pid]).filter(Boolean);
+        const currentFather = currentParents.find(p => p.gender === "M");
+        const currentMother = currentParents.find(p => p.gender === "F");
+        const spouseMember = member.spouseId && state.members[member.spouseId] ? state.members[member.spouseId] : null;
+        const spouseName = spouseMember ? `<a href="profile.html?id=${encodeURIComponent(spouseMember.id)}">${spouseMember.name}</a>` : "Not set";
+        const fatherDisplay = currentFather ? `<a href="profile.html?id=${encodeURIComponent(currentFather.id)}">${currentFather.name}</a>` : "Not linked";
+        const motherDisplay = currentMother ? `<a href="profile.html?id=${encodeURIComponent(currentMother.id)}">${currentMother.name}</a>` : "Not linked";
+
+        const directMsgs = (state.messages?.direct || []).filter(m => m.from === member.id || m.to === member.id);
+
+        root.innerHTML = `
+          <div class="resume-hero">
+            <span class="badge">${member.varna || "Kshatriya"} · <a href="clans.html" style="color:#115e59;text-decoration:underline;">${member.clanName || "Clan"}</a></span>
+            <h1>${member.name}${member.nickname ? ` <span style="font-size:1.05rem;opacity:0.92;">("${member.nickname}")</span>` : ""}</h1>
+            <p class="resume-hero-sub">${member.occupation || "Member Profile"} · ${formatLocationBlock(member.currentCity, member.currentState, member.currentPin, member.currentCountry)}</p>
+          </div>
+
+          <div class="resume-groups-grid">
+            <section class="resume-group-card">
+              <div class="resume-group-header">
+                <h2 class="resume-group-title">1. Identity &amp; Contact</h2>
+                <span class="resume-group-tag">Personal</span>
+              </div>
+              <div class="resume-photo-box">
+                ${canSeePhoto && member.photo ? `<img src="${member.photo}" alt="${member.name}" />` : `<div style="font-size:0.84rem;color:#64748b;">${member.photo ? "Photo hidden — request permission from this member." : "No photo uploaded yet."}</div>`}
+              </div>
+              <div class="resume-kv-list">
+                <div class="resume-kv-item"><span class="resume-kv-label">Full Name</span><span class="resume-kv-value">${[member.firstName, member.middleName, member.surname].filter(Boolean).join(" ") || member.name || "—"}</span></div>
+                <div class="resume-kv-item"><span class="resume-kv-label">Called As / DOB / Age</span><span class="resume-kv-value">${member.nickname || "—"} · ${member.dob || "—"} (${member.dob ? calculateAge(member.dob) + " yrs" : "—"})</span></div>
+                <div class="resume-kv-item"><span class="resume-kv-label">Unique ID</span><span class="resume-kv-value">Hidden for everyone</span></div>
+                <div class="resume-kv-item"><span class="resume-kv-label">Email (Reusable)</span><span class="resume-kv-value">${member.email || "—"}</span></div>
+                <div class="resume-kv-item"><span class="resume-kv-label">Mobile</span><span class="resume-kv-value">${canSeeContact ? (member.mobile || "—") : maskMobile(member.mobile)}</span></div>
+              </div>
+            </section>
+
+            <section class="resume-group-card">
+              <div class="resume-group-header">
+                <h2 class="resume-group-title">2. Career &amp; Roots</h2>
+                <span class="resume-group-tag">Background</span>
+              </div>
+              <div class="resume-kv-list">
+                <div class="resume-kv-item"><span class="resume-kv-label">Occupation</span><span class="resume-kv-value">${member.occupation || "—"}</span></div>
+                <div class="resume-kv-item"><span class="resume-kv-label">Lives Now</span><span class="resume-kv-value">${formatLocationBlock(member.currentCity, member.currentState, member.currentPin, member.currentCountry)}</span></div>
+                <div class="resume-kv-item"><span class="resume-kv-label">Ancestral Place</span><span class="resume-kv-value">${formatLocationBlock(member.ancestralVillage, member.ancestralState, member.ancestralPin, member.ancestralCountry)}</span></div>
+                <div class="resume-kv-item"><span class="resume-kv-label">Varna / Clan / Sub-Clan</span><span class="resume-kv-value">${member.varna || "—"} · ${member.clanName || "—"} · ${member.subClan || "—"}</span></div>
+              </div>
+            </section>
+
+            <section class="resume-group-card">
+              <div class="resume-group-header">
+                <h2 class="resume-group-title">3. Family Circle</h2>
+                <span class="resume-group-tag">Lineage</span>
+              </div>
+              <div class="resume-kv-list">
+                <div class="resume-kv-item"><span class="resume-kv-label">Father</span><span class="resume-kv-value">${fatherDisplay}</span></div>
+                <div class="resume-kv-item"><span class="resume-kv-label">Mother</span><span class="resume-kv-value">${motherDisplay}</span></div>
+                <div class="resume-kv-item"><span class="resume-kv-label">Married To</span><span class="resume-kv-value">${spouseName}</span></div>
+                <div class="resume-kv-item"><span class="resume-kv-label">Children</span><span class="resume-kv-value">${(member.children || []).length + (member.minorChildren || []).length} children</span></div>
+              </div>
+            </section>
+          </div>
+
+          <div class="panel">
+            <div id="multi-gen-tree-container">${renderMultiGenTreeHtml(state.members, member, initialDepth, onlyAvailable)}</div>
+
+            <div class="toolbar" style="margin-top:0.85rem;">
+              <label class="btn">Update Photo <input type="file" id="update-photo-file" accept="image/*" hidden /></label>
+              <button class="btn btn-primary" id="join-call-btn" type="button">Pre-Join Video Call Gate</button>
+              <button class="btn" id="toggle-avail-btn" type="button">Toggle Call Availability (${member.availableForCall ? "Available" : "Offline"})</button>
+              <a class="btn" href="chat.html?room=caste&key=${encodeURIComponent(member.varna || "Kshatriya")}">Varna Chat</a>
+              <a class="btn" href="chat.html?room=clan&key=${encodeURIComponent(member.clanId || member.clanName || "clan")}">Clan Chat</a>
+              <a class="btn" href="chat.html?room=subclan&key=${encodeURIComponent((member.clanId || "clan") + "::" + (member.subClan || "general"))}">Sub-Clan Chat</a>
+              <a class="btn" href="chat.html?room=family&key=${encodeURIComponent(getFamilyGroupKey(state.members, member.id))}">Family Chat</a>
+              ${isAdminUnlocked() ? `<button class="btn" id="delete-profile-btn" type="button" style="border-color:#dc2626;color:#b91c1c;">Delete Profile (Admin)</button>` : ""}
+            </div>
+          </div>
+
+          <div class="panel" id="edit-profile-panel">
+            <h2>Edit Profile Details (Direct Update — No Other Member Approval Needed)</h2>
+            <form id="edit-profile-form" class="form-grid">
+              <input type="text" id="ed-first" placeholder="First Name *" value="${member.firstName || ""}" required />
+              <input type="text" id="ed-middle" placeholder="Middle Name" value="${member.middleName || ""}" />
+              <input type="text" id="ed-surname" placeholder="Surname *" value="${member.surname || ""}" required />
+              <input type="text" id="ed-nickname" placeholder="What people call you" value="${member.nickname || ""}" />
+              <input type="date" id="ed-dob" value="${member.dob || ""}" />
+              <input type="email" id="ed-email" placeholder="Primary Contact Email *" value="${member.email || ""}" required />
+              <select id="ed-occupation"></select>
+              <input type="tel" id="ed-mobile" placeholder="Mobile Number" value="${member.mobile || ""}" />
+              <input type="text" id="ed-city" placeholder="Current City" value="${member.currentCity || ""}" />
+              <input type="text" id="ed-state" placeholder="Current State" value="${member.currentState || ""}" />
+              <input type="text" id="ed-pin" placeholder="Current PIN Code" value="${member.currentPin || ""}" />
+              <input type="text" id="ed-country" placeholder="Current Country" value="${member.currentCountry || "India"}" />
+              <input type="text" id="ed-village" placeholder="Ancestral Village / City" value="${member.ancestralVillage || ""}" />
+              <input type="text" id="ed-anc-state" placeholder="Ancestral State" value="${member.ancestralState || ""}" />
+              <input type="text" id="ed-anc-pin" placeholder="Ancestral PIN Code" value="${member.ancestralPin || ""}" />
+              <input type="text" id="ed-anc-country" placeholder="Ancestral Country" value="${member.ancestralCountry || "India"}" />
+              <input type="text" id="ed-gotra" placeholder="Gotra" value="${member.gotra || ""}" />
+              <button class="btn btn-primary" type="submit">Save Profile Changes</button>
+            </form>
+          </div>
+
+          <div class="panel" id="auto-link-panel">
+            <h2>Quick Link Existing Profile (By Name or Email ID)</h2>
+            <form id="auto-link-form" class="form-grid">
+              <input type="text" id="auto-link-query" list="existing-members-datalist" placeholder="Enter Email ID or Full Name *" required />
+              <datalist id="existing-members-datalist">
+                ${allOthers.map(m => `<option value="${m.email || m.name}">${m.name} (${m.email || "no email"})</option>`).join("")}
+              </datalist>
+              <select id="auto-link-role" required>
+                <option value="father">Link as Father</option>
+                <option value="mother">Link as Mother</option>
+                <option value="spouse">Link as Spouse (Connects In-Law Branch)</option>
+                <option value="son">Link as Son</option>
+                <option value="daughter">Link as Daughter</option>
+              </select>
+              <button class="btn btn-primary" type="submit">Auto-Link to Tree</button>
+            </form>
+            <div id="auto-link-preview" style="margin-top:0.6rem;font-size:0.88rem;color:#7c2d12;font-weight:600;"></div>
+          </div>
+
+          
+          <div class="panel" id="privacy-requests-panel">
+            <h2>Photo &amp; Mobile Access Requests (Per Person)</h2>
+            ${!isOwner && viewerId ? `
+              <div class="toolbar">
+                <button class="btn" id="req-photo-btn" type="button">${canSeePhoto ? "Photo Access Granted" : (hasPendingAccessRequest(state, viewerId, targetId, "photo") ? "Photo Request Pending" : "Request Photo Access")}</button>
+                <button class="btn" id="req-mobile-btn" type="button">${canSeeContact ? "Mobile Access Granted" : (hasPendingAccessRequest(state, viewerId, targetId, "mobile") ? "Mobile Request Pending" : "Request Mobile Access")}</button>
+              </div>
+            ` : `<p style="font-size:0.86rem;color:#475569;">Switch active viewer from Family Tree if you want to test requesting access as another member.</p>`}
+            <div id="pending-requests-list" style="margin-top:0.65rem;">
+              ${(() => {
+                const pending = (state.accessRequests || []).filter(r => r.targetId === targetId && r.status === "pending");
+                if (!pending.length) return `<div style="font-size:0.84rem;color:#64748b;">No pending requests for this profile.</div>`;
+                return pending.map(r => {
+                  const reqName = state.members[r.requesterId]?.name || r.requesterId;
+                  return `
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.45rem 0.65rem;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:0.4rem;background:#f8fafc;">
+                      <span style="font-size:0.85rem;"><strong>${reqName}</strong> requested <strong>${r.field}</strong> access</span>
+                      <span style="display:flex;gap:0.35rem;">
+                        <button class="btn btn-success approve-req-btn" data-req-id="${r.id}" type="button">Approve</button>
+                        <button class="btn deny-req-btn" data-req-id="${r.id}" type="button">Deny</button>
+                      </span>
+                    </div>
+                  `;
+                }).join("");
+              })()}
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Direct Messages</h2>
+            <div id="chat-log" class="chat-log">
+              ${directMsgs.length ? directMsgs.map(m => `
+                <div class="chat-msg">
+                  <div class="chat-meta">${state.members[m.from]?.name || m.from} → ${state.members[m.to]?.name || m.to} (${m.time})</div>
+                  <div>${m.text}</div>
+                </div>
+              `).join("") : "<p>No direct messages yet.</p>"}
+            </div>
+            <form id="msg-form" class="toolbar">
+              <input type="text" id="msg-input" placeholder="Write a message..." required style="flex:1;padding:0.55rem 0.7rem;border:1px solid #cbd5e1;border-radius:8px;" />
+              <button class="btn btn-primary" type="submit">Send</button>
+            </form>
+          </div>
+        `;
+
+        populateOccupationSelect(document.getElementById("ed-occupation"), member.occupation || "");
+
+        function bindTreeControls() {
+          const sel = document.getElementById("gen-depth-select");
+          const chk = document.getElementById("only-available-toggle");
+          const rerender = () => {
+            const d = Math.min(100, Math.max(20, parseInt(sel?.value || "20", 10) || 20));
+            const avail = !!chk?.checked;
+            const container = document.getElementById("multi-gen-tree-container");
+            if (container) {
+              container.innerHTML = renderMultiGenTreeHtml(state.members, member, d, avail);
+              bindTreeControls();
+            }
+            const url = new URL(location.href);
+            url.searchParams.set("gens", String(d));
+            url.searchParams.set("avail", avail ? "1" : "0");
+            history.replaceState(null, "", url.toString());
+          };
+          sel?.addEventListener("change", rerender);
+          chk?.addEventListener("change", rerender);
+        }
+        bindTreeControls();
+
+        const editFormEl = document.getElementById("edit-profile-form");
+        editFormEl?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const firstName = toTitleCase(document.getElementById("ed-first").value);
+          const middleName = toTitleCase(document.getElementById("ed-middle").value);
+          const surname = toTitleCase(document.getElementById("ed-surname").value);
+          const email = document.getElementById("ed-email").value.trim();
+          if (!email) {
+            return alert("Enter an Email ID to receive an OTP for profile update.");
+          }
+          requestEmailOtpGate("Verify Profile Update", email, () => {
+            const st = loadState() || { members: {} };
+            const me = ensureMemberArrays(st.members[targetId]);
+            if (!me) return alert("Profile not found.");
+            me.uniqueId12 = normalizeId12(me.uniqueId12 || me.id);
+            me.firstName = firstName;
+            me.middleName = middleName;
+            me.surname = surname;
+            me.name = [firstName, middleName, surname].filter(Boolean).join(" ");
+            me.nickname = toTitleCase(document.getElementById("ed-nickname").value);
+            me.dob = document.getElementById("ed-dob").value;
+            me.email = email;
+            me.occupation = document.getElementById("ed-occupation").value;
+            me.mobile = document.getElementById("ed-mobile").value.trim();
+            me.currentCity = toTitleCase(document.getElementById("ed-city").value);
+            me.currentState = toTitleCase(document.getElementById("ed-state")?.value || "");
+            me.currentPin = (document.getElementById("ed-pin")?.value || "").trim();
+            me.currentCountry = toTitleCase(document.getElementById("ed-country")?.value || "India");
+            me.ancestralVillage = toTitleCase(document.getElementById("ed-village").value);
+            me.ancestralState = toTitleCase(document.getElementById("ed-anc-state")?.value || "");
+            me.ancestralPin = (document.getElementById("ed-anc-pin")?.value || "").trim();
+            me.ancestralCountry = toTitleCase(document.getElementById("ed-anc-country")?.value || "India");
+            me.gotra = toTitleCase(document.getElementById("ed-gotra").value);
+            saveState(st);
+            location.reload();
+          });
+        });
+
+        const photoInput = document.getElementById("update-photo-file");
+        photoInput?.addEventListener("change", (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => {
+            const st = loadState();
+            st.members[targetId].photo = r.result;
+            saveState(st);
+            location.reload();
+          };
+          r.readAsDataURL(f);
+        });
+
+        document.getElementById("toggle-avail-btn")?.addEventListener("click", () => {
+          const st = loadState();
+          st.members[targetId].availableForCall = !st.members[targetId].availableForCall;
+          saveState(st);
+          location.reload();
+        });
+
+        const autoInput = document.getElementById("auto-link-query");
+        const autoRole = document.getElementById("auto-link-role");
+        const autoPreview = document.getElementById("auto-link-preview");
+        const autoForm = document.getElementById("auto-link-form");
+
+        function updateAutoPreview() {
+          if (!autoInput || !autoPreview) return;
+          const match = findMemberByNameOrEmail(state.members, autoInput.value);
+          if (match) {
+            autoPreview.textContent = `Matched: ${match.name} (${match.email || "no email"}) → will appear as ${autoRole.options[autoRole.selectedIndex].text}`;
+          } else if (autoInput.value.trim()) {
+            autoPreview.textContent = "No existing profile matched yet.";
+          } else {
+            autoPreview.textContent = "";
+          }
+        }
+        autoInput?.addEventListener("input", updateAutoPreview);
+        autoRole?.addEventListener("change", updateAutoPreview);
+
+        autoForm?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const st = loadState();
+          const me = ensureMemberArrays(st.members[targetId]);
+          const match = findMemberByNameOrEmail(st.members, autoInput.value.trim());
+          if (!match || match.id === me.id) return alert("Select a valid different existing profile.");
+          ensureMemberArrays(match);
+          const role = autoRole.value;
+          if (role === "father" || role === "mother") {
+            match.gender = role === "mother" ? "F" : "M";
+            linkParentChild(st, match.id, me.id);
+          } else if (role === "spouse") {
+            me.spouseId = match.id;
+            match.spouseId = me.id;
+            for (const cid of (me.children || [])) {
+              if (st.members[cid]) linkParentChild(st, match.id, cid);
+            }
+          } else if (role === "son" || role === "daughter") {
+            match.gender = role === "daughter" ? "F" : "M";
+            linkParentChild(st, me.id, match.id);
+            if (me.spouseId && st.members[me.spouseId]) {
+              linkParentChild(st, me.spouseId, match.id);
+            }
+          }
+          saveState(st);
+          location.reload();
+        });
+
+        document.getElementById("msg-form")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const input = document.getElementById("msg-input");
+          const st = loadState();
+          st.messages = st.messages || { direct: [], rooms: {} };
+          st.messages.direct.push({ from: st.activeUserId || targetId, to: targetId, text: input.value.trim(), time: "Just now" });
+          saveState(st);
+          location.reload();
+        });
+
+        document.getElementById("delete-profile-btn")?.addEventListener("click", () => {
+          if (!isAdminUnlocked()) return alert("Only Admin can delete profiles.");
+          if (!confirm(`Remove ${member.name}'s profile and unlink them from the tree?`)) return;
+          const st = loadState() || { members: {}, messages: { direct: [] }, accessRequests: [] };
+          const delId = targetId;
+          delete st.members[delId];
+          for (const m of Object.values(st.members || {})) {
+            if (!m) continue;
+            if (m.spouseId === delId) m.spouseId = null;
+            if (Array.isArray(m.parents)) m.parents = m.parents.filter(x => x !== delId);
+            if (Array.isArray(m.children)) m.children = m.children.filter(x => x !== delId);
+            if (Array.isArray(m.siblings)) m.siblings = m.siblings.filter(x => x !== delId);
+            if (Array.isArray(m.minorChildren)) m.minorChildren = m.minorChildren.filter(x => x?.id !== delId);
+          }
+          if (st.activeUserId === delId) st.activeUserId = Object.keys(st.members || {})[0] || "";
+          saveState(st);
+          location.href = "index.html";
+        });
+      }
+    } catch (err) {
+      console.error(err);
+      if (root) {
+        root.innerHTML = `<div class="panel"><h2>Profile Render Error</h2><pre style="white-space:pre-wrap;color:#b91c1c;">${err && err.message ? err.message : String(err)}</pre></div>`;
+      }
+    }
+  </script>
+</body>
+</html>

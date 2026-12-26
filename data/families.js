@@ -1,0 +1,41 @@
+const DEFAULT_FAMILY_DATA = {
+  activeUserId: "em-member-1-example-com",
+  members: {
+    "em-member-1-example-com": {
+      id: "em-member-1-example-com",
+      firstName: "Aarav",
+      middleName: "",
+      surname: "Jadaun",
+      name: "Aarav Jadaun",
+      nickname: "Aaru",
+      dob: "1990-05-12",
+      email: "member1@example.com",
+      occupation: "Engineer (Civil / Mechanical / Electrical / Electronics)",
+      mobile: "9876543210",
+      varna: "Kshatriya",
+      gender: "M",
+      gen: 2,
+      currentCity: "Mumbai",
+      currentState: "Maharashtra",
+      currentPin: "400001",
+      currentCountry: "India",
+      ancestralVillage: "Varsamedi",
+      ancestralState: "Gujarat",
+      ancestralPin: "370110",
+      ancestralCountry: "India",
+      clanId: "suryavanshi",
+      clanName: "Suryavanshi",
+      subClan: "Jadaun",
+      gotra: "Vashishtha",
+      photo: "",
+      spouseId: null,
+      parents: [],
+      children: [],
+      siblings: [],
+      minorChildren: [],
+      availableForCall: true
+    }
+  },
+  messages: { clan: {}, subclan: {}, family: {}, direct: [] },
+  accessRequests: []
+};

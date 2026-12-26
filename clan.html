@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clan Details — Family Hub</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <nav id="navbar" class="navbar"></nav>
+  <main class="container">
+    <a href="clans.html" class="back-link">← Back to Clans</a>
+    <div id="clan-detail"></div>
+  </main>
+
+  <script src="data/clans.js"></script>
+  <script src="data/families.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    renderNavbar("clans");
+    const id = new URLSearchParams(location.search).get("id");
+    const state = loadState();
+    const container = document.getElementById("clan-detail");
+
+    function render() {
+      const clans = loadClans();
+      const clan = clans[id];
+      if (!clan) {
+        container.innerHTML = `<h1>Clan not found</h1><p>Return to <a href="clans.html">Clans</a>.</p>`;
+        return;
+      }
+
+      document.title = `${clan.name} — Sub-Clans`;
+      const linkedMembers = Object.values(state.members).filter(m => m.clanId === id);
+      container.innerHTML = `
+        <span class="badge">${clan.vansha}</span>
+        <h1>${clan.name}</h1>
+        <p class="origin">${clan.origin}</p>
+
+        <h2>Sub-Clans / Branches (Shakhas)</h2>
+        <div class="subclan-list">
+          ${(clan.subClans || []).length
+            ? clan.subClans.map(sc => `<div class="subclan-chip">${sc}</div>`).join("")
+            : "<p>No sub-clans listed yet.</p>"}
+        </div>
+
+        <section class="panel" style="margin-top:1.25rem;">
+          <h3>+ Add New Sub-Clan (Shakha)</h3>
+          <form id="add-subclan-form" class="toolbar" style="margin-top:0.6rem; margin-bottom:0;">
+            <input type="text" id="new-subclan-input" placeholder="Enter sub-clan / shakha name" required style="flex:1; padding:0.55rem 0.7rem; border:1px solid #cbd5e1; border-radius:8px;" />
+            <button class="btn btn-success" type="submit">Add Sub-Clan</button>
+          </form>
+        </section>
+
+        <h2>Linked Family Members in Hub</h2>
+        <div class="grid" style="margin-top:0.75rem;">
+          ${linkedMembers.length ? linkedMembers.map(m => `
+            <a class="card" href="profile.html?id=${encodeURIComponent(m.id)}">
+              <span class="badge">Gen ${m.gen}</span>
+              <h3>${m.name}</h3>
+              <p>${m.subClan || "—"}</p>
+            </a>
+          `).join("") : "<p>No members linked to this clan yet.</p>"}
+        </div>
+      `;
+
+      document.getElementById("add-subclan-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = document.getElementById("new-subclan-input").value.trim();
+        if (!val) return;
+        const latest = loadClans();
+        latest[id].subClans = Array.from(new Set([...(latest[id].subClans || []), val]));
+        saveClans(latest);
+        render();
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
